@@ -1,71 +1,59 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Toko Merchandise</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-</head>
-<body>
-    <div class="container py-4">
-        <h1 class="mb-4">STRshop</h1>
+@extends('layouts.app')
+@section('title', 'Vendor')
 
-        @if (session('success'))
-            <div class="alert alert-success" role="alert">
-                {{ session('success') }}
-            </div>
+@section('content')
+<x-card judul="Daftar Vendor">
+    <x-slot:aksi>
+        @if (bisa('vendor', 'tulis'))
+            <a href="{{ route('vendor.create') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg"></i> Tambah vendor
+            </a>
         @endif
+    </x-slot:aksi>
 
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="mb-0">ALL VENDORS</h2>
-            <a href="{{ route('vendor.create') }}" class="btn btn-primary">ADD VENDORS</a>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover table-bordered table-striped align-middle">
-                <thead>
-                    <tr>
-                        <th>NO</th>
-                        <th>Nama Vendor</th>
-                        <th>Status</th>
-                        <th>Update</th>
-                        <th>Delete</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($vendor as $v)
-                        <tr>
-                            <td>{{ $v->NO }}</td>
-                            <td>{{ $v->Vendor }}</td>
-                            <td>
-                                @if ($v->Status == 'A')
-                                    <span class="badge bg-success">Aktif</span>
-                                @else
-                                    <span class="badge bg-secondary">Nonaktif</span>
-                                @endif
-                            </td>
-                            <td>
-                                <a href="{{ route('vendor.edit', $v->NO) }}" class="btn btn-success">Update</a>
-                            </td>
-                            <td>
-                                <form method="POST" action="{{ route('vendor.destroy', $v->NO) }}"
-                                      onsubmit="return confirm('Nonaktifkan barang ini? Datanya tidak dihapus dari database.')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger" {{ $v->Status == 'A' ? '' : 'disabled' }}>
-                                        Delete
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="text-center">Belum ada data.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-</body>
-</html>
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th style="width: 60px">No</th>
+                <th>Nama vendor</th>
+                <th>Badan hukum</th>
+                <th>Status</th>
+                @if (bisa('vendor', 'tulis')) <th class="text-end">Aksi</th> @endif
+            </tr>
+        </thead>
+        <tbody>
+        @forelse ($data as $v)
+            <tr>
+                <td>{{ $v->NO }}</td>
+                <td>{{ $v->Vendor }}</td>
+                <td>{{ $v->{'Badan Hukum'} == 'Y' ? 'Ya' : 'Tidak' }}</td>
+                <td>
+                    @if ($v->Status == 'A')
+                        <span class="badge text-bg-success">Aktif</span>
+                    @else
+                        <span class="badge text-bg-secondary">Nonaktif</span>
+                    @endif
+                </td>
+                @if (bisa('vendor', 'tulis'))
+                    <td class="text-end">
+                        <a href="{{ route('vendor.edit', $v->NO) }}" class="btn btn-sm btn-warning">
+                            <i class="bi bi-pencil"></i> Ubah
+                        </a>
+                        <form action="{{ route('vendor.destroy', $v->NO) }}" method="POST"
+                              class="d-inline form-hapus" data-nama="vendor {{ $v->Vendor }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-danger">
+                                <i class="bi bi-trash"></i> Hapus
+                            </button>
+                        </form>
+                    </td>
+                @endif
+            </tr>
+        @empty
+            <tr><td colspan="5" class="text-center text-muted">Belum ada data.</td></tr>
+        @endforelse
+        </tbody>
+    </table>
+</x-card>
+@endsection

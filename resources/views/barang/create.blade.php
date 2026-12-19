@@ -1,37 +1,38 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Add Merchandise</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-</head>
-<body>
-    <div class="container py-4">
-        <h1 class="mb-4">STRshop</h1>
+@extends('layouts.app')
 
-        <div class="row justify-content-center">
-            <div class="col-md-8">
-                <div class="card">
-                    <div class="card-header">Add Merchandise</div>
+@section('title', 'Tambah Barang')
 
-                    <div class="card-body">
-                        <form method="POST" action="{{ route('barang.store') }}">
-                            @csrf
+@section('content')
+<div class="row justify-content-center">
+    <div class="col-xl-8">
+        <x-card>
+            <form method="POST" action="{{ route('barang.store') }}">
+                @csrf
 
-                            @include('barang._form')
+                @include('barang._form')
 
-                            <div class="row mb-0">
-                                <div class="col-md-6 offset-md-4">
-                                    <button type="submit" class="btn btn-primary">ADD</button>
-                                    <a href="{{ route('barang.index') }}" class="btn btn-secondary">Batal</a>
-                                </div>
-                            </div>
-                        </form>
+                <div class="row mb-0">
+                    <div class="col-md-6 offset-md-4">
+                        <button type="submit" class="btn btn-primary">ADD</button>
+                        <a href="{{ route('barang.index') }}" class="btn btn-secondary">Batal</a>
                     </div>
                 </div>
-            </div>
-        </div>
+            </form>
+        </x-card>
     </div>
-</body>
-</html>
+</div>
+@endsection
+
+@extends('layouts.app')
+@section('title', 'Tambah Barang')
+
+@section('content')
+<x-card judul="Form barang baru">
+    <form method="POST" action="{{ route('barang.store') }}">
+        @csrf
+        @include('barang._form')
+        <a href="{{ route('barang.index') }}" class="btn btn-secondary">Batal</a>
+        <button type="submit" class="btn btn-primary">Simpan</button>
+    </form>
+</x-card>
+@endsection

@@ -1,39 +1,71 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BarangController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\KartuStokController;
+use App\Http\Controllers\MarginPenjualanController;
+use App\Http\Controllers\PenerimaanController;
+use App\Http\Controllers\PengadaanController;
+use App\Http\Controllers\PenjualanController;
+use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SatuanController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+// ---------- Hanya untuk yang BELUM login ----------
+Route::middleware('cekTamu')->group(function () {
+    Route::get('/login', [AuthController::class, 'formLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/register', [AuthController::class, 'formRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register']);
 });
 
-Route::get('/barang', [BarangController::class, 'index'])->name('barang.index');
-Route::get('/barang/create', [BarangController::class, 'create'])->name('barang.create');
-Route::post('/barang', [BarangController::class, 'store'])->name('barang.store');
-Route::get('/barang/{id}/edit', [BarangController::class, 'edit'])->name('barang.edit');
-Route::put('/barang/{id}', [BarangController::class, 'update'])->name('barang.update');
-Route::delete('/barang/{id}', [BarangController::class, 'destroy'])->name('barang.destroy');
+// ---------- Hanya untuk yang SUDAH login ----------
+Route::middleware('cekLogin')->group(function () {
+    Route::redirect('/', '/dashboard');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-Route::get('/role', [RoleController::class, 'index'])->name('role.index');
-Route::get('/role/create', [RoleController::class, 'create'])->name('role.create');
-Route::post('/role', [RoleController::class, 'store'])->name('role.store');
-Route::get('/role/{id}/edit', [RoleController::class, 'edit'])->name('role.edit');
-Route::put('/role/{id}', [RoleController::class, 'update'])->name('role.update');
-Route::delete('/role/{id}', [RoleController::class, 'destroy'])->name('role.destroy');
+    // Profil (semua role boleh)
+    Route::get('/profil', [ProfilController::class, 'index']);
+    Route::put('/profil', [ProfilController::class, 'update']);
 
-Route::get('/satuan', [SatuanController::class, 'index'])->name('satuan.index');
-Route::get('/satuan/create', [SatuanController::class, 'create'])->name('satuan.create');
-Route::post('/satuan', [SatuanController::class, 'store'])->name('satuan.store');
-Route::get('/satuan/{id}/edit', [SatuanController::class, 'edit'])->name('satuan.edit');
-Route::put('/satuan/{id}', [SatuanController::class, 'update'])->name('satuan.update');
-Route::delete('/satuan/{id}', [SatuanController::class, 'destroy'])->name('satuan.destroy');
+    // Tombol Aktifkan di menu Margin
+    Route::patch('/margin/{id}/aktif', [MarginPenjualanController::class, 'aktifkan'])
+        ->name('margin.aktif')
+        ->middleware('akses:margin,tulis');
 
-Route::get('/vendor', [VendorController::class, 'index'])->name('vendor.index');
-Route::get('/vendor/create', [VendorController::class, 'create'])->name('vendor.create');
-Route::post('/vendor', [VendorController::class, 'store'])->name('vendor.store');
-Route::get('/vendor/{id}/edit', [VendorController::class, 'edit'])->name('vendor.edit');
-Route::put('/vendor/{id}', [VendorController::class, 'update'])->name('vendor.update');
-Route::delete('/vendor/{id}', [VendorController::class, 'destroy'])->name('vendor.destroy');
+    // Modul CRUD: nama URL => controller. Nama ini juga kunci di config/akses.php.
+    $modul = [
+        'satuan'     => SatuanController::class,
+        'barang'     => BarangController::class,
+        'vendor'     => VendorController::class,
+        'margin'     => MarginPenjualanController::class,
+        'role'       => RoleController::class,
+        'user'       => UserController::class,
+        'pengadaan'  => PengadaanController::class,
+        'penerimaan' => PenerimaanController::class,
+        'penjualan'  => PenjualanController::class,
+        'kartu-stok' => KartuStokController::class,
+    ];
+
+    // modul yang punya halaman detail (show)
+    $punyaDetail = ['pengadaan', 'penerimaan', 'penjualan'];
+
+    foreach ($modul as $nama => $controller) {
+        // 1) tulis: create, store, edit, update, destroy
+        Route::resource($nama, $controller)
+            ->except(['index', 'show'])
+            ->parameters([$nama => 'id'])
+            ->middleware("akses:$nama,tulis");
+
+        // 2) lihat: index (dan show untuk modul transaksi)
+        Route::resource($nama, $controller)
+            ->only(in_array($nama, $punyaDetail) ? ['index', 'show'] : ['index'])
+            ->parameters([$nama => 'id'])
+            ->middleware("akses:$nama,lihat");
+    }
+});

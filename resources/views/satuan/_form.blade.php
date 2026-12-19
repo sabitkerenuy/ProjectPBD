@@ -1,27 +1,21 @@
-<div class="row mb-3">
-    <label for="nama" class="col-md-4 col-form-label text-md-end">Nama Satuan</label>
-    <div class="col-md-6">
-        <input id="nama" type="text" name="nama" maxlength="45"
-               class="form-control @error('nama') is-invalid @enderror"
-               value="{{ old('nama', $s->nama ?? '') }}" required autofocus>
-        @error('nama')
-            <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
-        @enderror
-    </div>
+@php $r = $row ?? null; @endphp
+
+<div class="mb-3">
+    <label class="form-label">Nama satuan</label>
+    <input type="text" name="nama_satuan"
+           value="{{ old('nama_satuan', $r->nama_satuan ?? '') }}"
+           class="form-control @error('nama_satuan') is-invalid @enderror"
+           placeholder="contoh: Lusin">
+    @error('nama_satuan') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    <div class="form-text">Contoh pengisian: Pcs, Box, Pack, Set, Lusin.</div>
 </div>
 
-@isset($s)
-    <div class="row mb-3">
-        <label for="status" class="col-md-4 col-form-label text-md-end">Status Satuan</label>
-        <div class="col-md-6">
-            <select id="status" name="status"
-                    class="form-select @error('status') is-invalid @enderror" required>
-                <option value="1" {{ old('status', $s->Status) == 1 ? 'selected' : '' }}>Aktif</option>
-                <option value="0" {{ old('status', $s->Status) == 0 ? 'selected' : '' }}>Nonaktif</option>
-            </select>
-            @error('status')
-                <span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>
-            @enderror
-        </div>
+@if ($r)
+    <div class="mb-3">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select">
+            <option value="1" @selected(old('status', $r->status) == 1)>Aktif</option>
+            <option value="0" @selected(old('status', $r->status) == 0)>Nonaktif</option>
+        </select>
     </div>
-@endisset
+@endif

@@ -7,113 +7,84 @@ use Illuminate\Support\Facades\DB;
 
 class VendorController extends Controller
 {
-   /**
-         * Display a listing of the resource.
-         */
-        public function index()
-        {
-            $vendor = DB::select('SELECT * FROM V_VENDOR');
+    public function index()
+    {
+        $data = DB::select('SELECT * FROM V_VENDOR ORDER BY `NO`');
 
-            return view('vendor.index', compact('vendor'));
-        }
-
-        /**
-         * Show the form for creating a new resource.
-         */
-        public function create()
-        {
-            return view('vendor.create');
-        }
-
-        /**
-         * Store a newly created resource in storage.
-         */
-        public function store(Request $request)
-        {
-            $validated = $request->validate([
-                'nama'     => 'required|string|max:45',
-            ], [
-                'nama.required'     => 'Nama vendor wajib diisi.',
-            ]);
-
-            // tambahBarang(p_jenis, p_nama, p_harga, p_idsatuan)
-            DB::statement('CALL tambahVendor(?)', [
-                $validated['nama'],
-            ]);
-
-            return redirect()->route('vendor.index')
-                ->with('success', 'Vendor berhasil ditambahkan.');
-        }
-
-        /**
-         * Display the specified resource.
-         */
-        public function show(string $id)
-        {
-            //
-        }
-
-        /**
-         * Show the form for editing the specified resource.
-         */
-        public function edit(string $id)
-        {
-            $hasil = DB::select('SELECT * FROM V_VENDOR WHERE NO = ?', [$id]);
-
-            if (count($hasil) == 0) {
-                abort(404);
-            }
-
-            $v      = $hasil[0];
-
-            return view('vendor.edit', compact('v'));
-        }
-
-        /**
-         * Update the specified resource in storage.
-         */
-        public function update(Request $request, string $id)
-        {
-            $hasil = DB::select('SELECT * FROM V_VENDOR WHERE NO = ?', [$id]);
-
-            if (count($hasil) == 0) {
-                abort(404);
-            }
-
-            $validated = $request->validate([
-                'nama'     => 'required|string|max:45',
-                'status'   => 'required|in:A,N',
-            ], [
-                'nama.required'     => 'Nama vendor wajib diisi.',
-            ]);
-
-            // updateBarang(p_idbarang, p_jenis, p_nama, p_harga, p_idsatuan)
-            DB::statement('CALL updateVendor(?, ?)', [
-                $id,
-                $validated['nama'],
-            ]);
-
-            // statusBarang(p_idbarang, p_status)
-            DB::statement('CALL statusVendor(?, ?)', [$id, $validated['status']]);
-
-            return redirect()->route('vendor.index')
-                ->with('success', 'Vendor berhasil diperbarui.');
-        }
-
-        /**
-         * Remove the specified resource from storage.
-         */
-        public function destroy(string $id)
-        {
-            $hasil = DB::select('SELECT * FROM V_VENDOR WHERE NO = ?', [$id]);
-
-            if (count($hasil) == 0) {
-                abort(404);
-            }
-
-            DB::statement('CALL statusVendor(?, ?)', [$id, 0]);
-
-            return redirect()->route('vendor.index')
-                ->with('success', 'Vendor berhasil dinonaktifkan.');
-        }
+        return view('vendor.index', compact('data'));
     }
+
+    public function create()
+    {
+        return view('vendor.create');
+    }
+
+    public function store(Request $request)
+    {
+        $v = $request->validate($this->aturan());
+
+        DB::insert(
+            'INSERT INTO vendor (nama_vendor, badan_hukum, status) VALUES (?, ?, ?)',
+            [$v['nama_vendor'], $v['badan_hukum'], 'A']
+        );
+
+        return redirect()->route('vendor.index')
+            ->with('success', 'Vendor berhasil ditambahkan.');
+    }
+
+    public function edit($id)
+    {
+        $row = $this->cari($id);
+
+        return view('vendor.edit', compact('row'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $this->cari($id);
+
+        $v = $request->validate($this->aturan() + ['status' => 'required|in:A,N']);
+
+        DB::update(
+            'UPDATE vendor SET nama_vendor = ?, badan_hukum = ?, status = ? WHERE idvendor = ?',
+            [$v['nama_vendor'], $v['badan_hukum'], $v['status'], $id]
+        );
+
+        return redirect()->route('vendor.index')
+            ->with('success', "Vendor {$v['nama_vendor']} berhasil diperbarui.");
+    }
+
+    public function destroy($id)
+    {
+        $row = $this->cari($id);
+
+        $relasi = cek_relasi(['Pengadaan' => ['pengadaan', 'vendor_idvendor']], $id);
+
+        if ($relasi) {
+            return back()->with('error', pesan_relasi(
+                "Vendor {$row->nama_vendor}",
+                $relasi,
+                'Kalau tidak ingin dipakai lagi, ubah statusnya menjadi Nonaktif.'
+            ));
+        }
+
+        DB::delete('DELETE FROM vendor WHERE idvendor = ?', [$id]);
+
+        return redirect()->route('vendor.index')
+            ->with('success', "Vendor {$row->nama_vendor} berhasil dihapus.");
+    }
+
+    // ---------- bantu ----------
+    private function aturan(): array
+    {
+        return [
+            'nama_vendor' => 'required|string|max:100',
+            'badan_hukum' => 'required|in:Y,N',
+        ];
+    }
+
+    private function cari($id)
+    {
+        return DB::select('SELECT * FROM vendor WHERE idvendor = ?', [$id])[0] ?? abort(404);
+    }
+}

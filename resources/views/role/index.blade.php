@@ -1,52 +1,49 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>STRshop - Role</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-</head>
-<body>
-    <div class="container py-4">
-        <h1 class="mb-4">STRshop</h1>
+@extends('layouts.app')
+@section('title', 'Role')
 
-        @if (session('success'))
-            <div class="alert alert-success" role="alert">
-                {{ session('success') }}
-            </div>
+@section('content')
+<x-card judul="Daftar Role">
+    <x-slot:aksi>
+        @if (bisa('role', 'tulis'))
+            <a href="{{ route('role.create') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg"></i> Tambah role
+            </a>
         @endif
+    </x-slot:aksi>
 
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="mb-0">ALL ROLES</h2>
-            <a href="{{ route('role.create') }}" class="btn btn-primary">ADD ROLE</a>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover table-bordered table-striped align-middle">
-                <thead>
-                    <tr>
-                        <th>NO</th>
-                        <th>Role</th>
-                        <th>Update</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($role as $r)
-                        <tr>
-                            <td>{{ $r->NO }}</td>
-                            <td>{{ $r->Role }}</td>
-                            <td>
-                                <a href="{{ route('role.edit', $r->NO) }}" class="btn btn-success">Update</a>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="3" class="text-center">Belum ada data.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-</body>
-</html>
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th style="width: 60px">No</th>
+                <th>Nama role</th>
+                @if (bisa('role', 'tulis')) <th class="text-end">Aksi</th> @endif
+            </tr>
+        </thead>
+        <tbody>
+        @forelse ($data as $r)
+            <tr>
+                <td>{{ $r->NO }}</td>
+                <td>{{ $r->Role }}</td>
+                @if (bisa('role', 'tulis'))
+                    <td class="text-end">
+                        <a href="{{ route('role.edit', $r->NO) }}" class="btn btn-sm btn-warning">
+                            <i class="bi bi-pencil"></i> Ubah
+                        </a>
+                        <form action="{{ route('role.destroy', $r->NO) }}" method="POST"
+                              class="d-inline form-hapus" data-nama="role {{ $r->Role }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-danger">
+                                <i class="bi bi-trash"></i> Hapus
+                            </button>
+                        </form>
+                    </td>
+                @endif
+            </tr>
+        @empty
+            <tr><td colspan="3" class="text-center text-muted">Belum ada data.</td></tr>
+        @endforelse
+        </tbody>
+    </table>
+</x-card>
+@endsection

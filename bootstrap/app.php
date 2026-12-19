@@ -11,8 +11,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
-        //
+    ->withMiddleware(function (Middleware $middleware) {
+    $middleware->alias([
+        'cekLogin' => \App\Http\Middleware\CekLogin::class,
+        'cekTamu'  => \App\Http\Middleware\CekTamu::class,
+        'akses'    => \App\Http\Middleware\CekAkses::class,
+    ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

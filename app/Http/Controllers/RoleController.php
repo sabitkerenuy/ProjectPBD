@@ -7,74 +7,86 @@ use Illuminate\Support\Facades\DB;
 
 class RoleController extends Controller
 {
-    // Daftar role
     public function index()
     {
-        $role = DB::select('SELECT * FROM V_ROLE');
+        $data = DB::select('SELECT * FROM V_ROLE ORDER BY `NO`');
 
-        return view('role.index', compact('role'));
+        return view('role.index', compact('data'));
     }
 
-    // Form tambah
     public function create()
     {
         return view('role.create');
     }
 
-    // Simpan role baru -> SP tambahRole
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'nama' => 'required|string|max:100',
-        ], [
-            'nama.required' => 'Nama role wajib diisi.',
-        ]);
+        $v = $request->validate(
+            ['nama_role' => 'required|string|max:100|unique:role,nama_role'],
+            [
+                'nama_role.required' => 'Nama role wajib diisi.',
+                'nama_role.max'      => 'Nama role maksimal 100 karakter.',
+                'nama_role.unique'   => 'Nama role sudah ada.',
+            ]
+        );
 
-        // tambahRole(p_nama)
-        DB::statement('CALL tambahRole(?)', [
-            $validated['nama'],
-        ]);
+        DB::insert('INSERT INTO role (nama_role) VALUES (?)', [$v['nama_role']]);
 
         return redirect()->route('role.index')
             ->with('success', 'Role berhasil ditambahkan.');
     }
 
-    // Form ubah
     public function edit($id)
     {
-        $hasil = DB::select('SELECT * FROM V_ROLE WHERE NO = ?', [$id]);
+        $row = $this->cari($id);
 
-        if (count($hasil) == 0) {
-            abort(404);
-        }
-
-        $r = $hasil[0];
-
-        return view('role.edit', compact('r'));
+        return view('role.edit', compact('row'));
     }
 
-    // Simpan perubahan -> SP updateRole
     public function update(Request $request, $id)
     {
-        $hasil = DB::select('SELECT * FROM V_ROLE WHERE NO = ?', [$id]);
+        $this->cari($id);
 
-        if (count($hasil) == 0) {
-            abort(404);
-        }
+        // unique, tapi abaikan baris yang sedang diubah
+        $v = $request->validate(
+            ['nama_role' => 'required|string|max:100|unique:role,nama_role,' . $id . ',idrole'],
+            [
+                'nama_role.required' => 'Nama role wajib diisi.',
+                'nama_role.max'      => 'Nama role maksimal 100 karakter.',
+                'nama_role.unique'   => 'Nama role sudah ada.',
+            ]
+        );
 
-        $validated = $request->validate([
-            'nama' => 'required|string|max:100',
-        ], [
-            'nama.required' => 'Nama role wajib diisi.',
-        ]);
-
-        // updateRole(p_idrole, p_nama)
-        DB::statement('CALL updateRole(?, ?)', [
-            $id,
-            $validated['nama'],
-        ]);
+        DB::update('UPDATE role SET nama_role = ? WHERE idrole = ?', [$v['nama_role'], $id]);
 
         return redirect()->route('role.index')
-            ->with('success', 'Role berhasil diperbarui.');
+            ->with('success', "Role {$v['nama_role']} berhasil diperbarui.");
+    }
+
+    public function destroy($id)
+    {
+        $row = $this->cari($id);
+
+        // role bawaan dipakai matriks hak akses di config/akses.php
+        if ((int) $id <= 5) {
+            return back()->with('error',
+                'Role bawaan (ID 1 sampai 5) dipakai matriks hak akses dan tidak boleh dihapus.');
+        }
+
+        $relasi = cek_relasi(['User' => ['user', 'idrole']], $id);
+
+        if ($relasi) {
+            return back()->with('error', pesan_relasi("Role {$row->nama_role}", $relasi));
+        }
+
+        DB::delete('DELETE FROM role WHERE idrole = ?', [$id]);
+
+        return redirect()->route('role.index')
+            ->with('success', "Role {$row->nama_role} berhasil dihapus.");
+    }
+
+    private function cari($id)
+    {
+        return DB::select('SELECT * FROM role WHERE idrole = ?', [$id])[0] ?? abort(404);
     }
 }

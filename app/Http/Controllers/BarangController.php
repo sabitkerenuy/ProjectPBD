@@ -7,139 +7,123 @@ use Illuminate\Support\Facades\DB;
 
 class BarangController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $barang = DB::select('SELECT * FROM V_STOK_BARANG ORDER BY NO ASC');
+        $data = DB::select('SELECT * FROM V_BARANG ORDER BY `NO`');
 
-        return view('barang.index', compact('barang'));
+        return view('barang.index', compact('data'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-        $satuan   = DB::select('SELECT * FROM V_AKTIF_SATUAN');
+        // dropdown hanya berisi satuan aktif (view V_AKTIF_SATUAN)
+        $satuan = DB::select(
+            'SELECT `NO` AS id, `Tipe Satuan` AS nama FROM V_AKTIF_SATUAN ORDER BY `NO`'
+        );
 
         return view('barang.create', compact('satuan'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'nama'     => 'required|string|max:45',
-            'kategori' => 'required|in:N,S,K,B,C',
-            'harga'    => 'required|integer|min:0',
-            'satuan'   => 'required|exists:satuan,idsatuan',
-        ], [
-            'nama.required'     => 'Nama merchandise wajib diisi.',
-            'kategori.required' => 'Kategori wajib dipilih.',
-            'harga.required'    => 'Harga wajib diisi.',
-            'harga.integer'     => 'Harga harus berupa angka bulat.',
-            'satuan.required'   => 'Satuan wajib dipilih.',
-        ]);
+        $v = $request->validate($this->aturan(), $this->pesan());
 
-        DB::select(
+        DB::insert(
             'INSERT INTO barang (jenis, nama, status, harga, idsatuan) VALUES (?, ?, 1, ?, ?)',
-            [
-                $validated['kategori'],
-                $validated['nama'],
-                $validated['harga'],
-                $validated['satuan'],
-            ]
+            [$v['kategori'], $v['nama'], $v['harga'], $v['satuan']]
         );
 
         return redirect()->route('barang.index')
             ->with('success', 'Barang berhasil ditambahkan.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function edit($id)
     {
-        //
+        $row = $this->cari($id);
+
+        // satuan aktif + satuan yang sedang dipakai barang ini (walau sudah nonaktif)
+        $satuan = DB::select(
+            'SELECT idsatuan AS id, nama_satuan AS nama FROM satuan
+             WHERE status = 1 OR idsatuan = ? ORDER BY idsatuan',
+            [$row->idsatuan]
+        );
+
+        return view('barang.edit', compact('row', 'satuan'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    public function update(Request $request, $id)
     {
-        $hasil = DB::select('SELECT * FROM V_BARANG WHERE NO = ?', [$id]);
+        $this->cari($id);
 
-        if (count($hasil) == 0) {
-            abort(404);
-        }
+        $v = $request->validate(
+            $this->aturan() + ['status' => 'required|in:0,1'],
+            $this->pesan()
+        );
 
-        $b      = $hasil[0];
-        $satuan = DB::select('SELECT * FROM V_AKTIF_SATUAN');
-
-        return view('barang.edit', compact('b', 'satuan'));
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        $hasil = DB::select('SELECT * FROM V_BARANG WHERE NO = ?', [$id]);
-
-        if (count($hasil) == 0) {
-            abort(404);
-        }
-
-        $validated = $request->validate([
-            'nama'     => 'required|string|max:45',
-            'kategori' => 'required|in:N,S,K,B,C',
-            'harga'    => 'required|integer|min:0',
-            'satuan'   => 'required|exists:satuan,idsatuan',
-            'status'   => 'required|in:0,1',
-        ], [
-            'nama.required'     => 'Nama merchandise wajib diisi.',
-            'kategori.required' => 'Kategori wajib dipilih.',
-            'harga.required'    => 'Harga wajib diisi.',
-            'harga.integer'     => 'Harga harus berupa angka bulat.',
-            'satuan.required'   => 'Satuan wajib dipilih.',
-        ]);
-
-
-        DB::select(
+        DB::update(
             'UPDATE barang
              SET jenis = ?, nama = ?, harga = ?, idsatuan = ?, status = ?
              WHERE idbarang = ?',
-            [
-                $validated['kategori'],
-                $validated['nama'],
-                $validated['harga'],
-                $validated['satuan'],
-                $validated['status'],
-                $id,
-            ]
+            [$v['kategori'], $v['nama'], $v['harga'], $v['satuan'], $v['status'], $id]
         );
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        $hasil = DB::select('SELECT * FROM V_BARANG WHERE NO = ?', [$id]);
-
-        if (count($hasil) == 0) {
-            abort(404);
-        }
-
-        // "hapus" = nonaktifkan, baris tidak dihapus supaya riwayat transaksi aman
-        DB::select('UPDATE barang SET status = 0 WHERE idbarang = ?', [$id]);
 
         return redirect()->route('barang.index')
-            ->with('success', 'Barang berhasil dinonaktifkan.');
+            ->with('success', "Barang {$v['nama']} berhasil diperbarui.");
+    }
+
+    public function destroy($id)
+    {
+        $row = $this->cari($id);
+
+        $relasi = cek_relasi([
+            'Detail pengadaan'  => ['detail_pengadaan', 'idbarang'],
+            'Detail penerimaan' => ['detail_penerimaan', 'barang_idbarang'],
+            'Detail penjualan'  => ['detail_penjualan', 'idbarang'],
+            'Baris kartu stok'  => ['kartu_stok', 'idbarang'],
+        ], $id);
+
+        if ($relasi) {
+            return back()->with('error', pesan_relasi(
+                "Barang {$row->nama}",
+                $relasi,
+                'Ubah statusnya menjadi Nonaktif supaya tidak muncul di transaksi baru.'
+            ));
+        }
+
+        DB::delete('DELETE FROM barang WHERE idbarang = ?', [$id]);
+
+        return redirect()->route('barang.index')
+            ->with('success', "Barang {$row->nama} berhasil dihapus.");
+    }
+
+    // ---------- bantu ----------
+    private function aturan(): array
+    {
+        return [
+            'nama'     => 'required|string|max:45',
+            'kategori' => 'required|in:' . implode(',', array_keys(config('toko.kategori'))),
+            'harga'    => 'required|integer|min:0',
+            'satuan'   => 'required|exists:satuan,idsatuan',
+        ];
+    }
+
+    private function pesan(): array
+    {
+        return [
+            'nama.required'     => 'Nama merchandise wajib diisi.',
+            'nama.max'          => 'Nama maksimal 45 karakter.',
+            'kategori.required' => 'Kategori wajib dipilih.',
+            'kategori.in'       => 'Kategori tidak valid.',
+            'harga.required'    => 'Harga wajib diisi.',
+            'harga.integer'     => 'Harga harus berupa angka bulat.',
+            'harga.min'         => 'Harga tidak boleh negatif.',
+            'satuan.required'   => 'Satuan wajib dipilih.',
+            'satuan.exists'     => 'Satuan tidak valid.',
+        ];
+    }
+
+    private function cari($id)
+    {
+        return DB::select('SELECT * FROM barang WHERE idbarang = ?', [$id])[0] ?? abort(404);
     }
 }
